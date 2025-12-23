@@ -1,0 +1,163 @@
+import { useEffect, useState } from "react";
+import { fetchEpisodes, fetchLocations, fetchCharacters } from "../api";
+import "./Rick.css";
+
+// Функция возвращает класс CSS в зависимости от статуса персонажа
+const getStatusClass = (status) => {
+  switch (status) {
+    case "Alive":
+      return "character-alive";
+    case "Dead":
+      return "character-dead";
+    default:
+      return "character-unknown";
+  }
+};
+
+export const Rick = () => {
+  // Хуки состояния
+  const [episodes, setEpisodes] = useState([]); // Список серий
+  const [locations, setLocations] = useState([]); // Список локаций
+  const [charactersByEpisodes, setCharactersByEpisodes] = useState({}); // Персонажи по сериям
+  const [charactersByLocation, setCharactersByLocation] = useState({}); // Персонажи по локациям
+  const [isLoadingByEpisodes, setIsLoadingByEpisodes] = useState({}); // Загрузчик для сериальных карточек
+  const [isLoadingByLocation, setIsLoadingByLocation] = useState({}); // Загрузчик для локационных карточек
+
+  // Получение списка серий при загрузке компонента
+  useEffect(() => {
+    fetchEpisodes()
+      .then((data) => {
+        setEpisodes(data);
+      })
+      .catch((err) => console.error("Ошибка загрузки серий:", err));
+  }, []);
+
+  // Получение списка локаций при загрузке компонента
+  useEffect(() => {
+    fetchLocations()
+      .then((data) => {
+        setLocations(data);
+      })
+      .catch((err) => console.error("Ошибка загрузки локаций:", err));
+  }, []);
+
+  // Обработчик кликов по серии для отображения её персонажей
+  const handleEpisodeClick = (episode) => {
+    if (!charactersByEpisodes[episode.id]) {
+      const ids = episode.characters.map((url) => parseInt(url.split('/').pop()));
+      setIsLoadingByEpisodes({ ...isLoadingByEpisodes, [episode.id]: true });
+      fetchCharacters(ids)
+        .then((data) => {
+          setCharactersByEpisodes({
+            ...charactersByEpisodes,
+            [episode.id]: data,
+          });
+          setIsLoadingByEpisodes({ ...isLoadingByEpisodes, [episode.id]: false });
+        })
+        .catch((err) => console.error(`Ошибка загрузки персонажей эпизода ${episode.id}:`, err));
+    }
+  };
+
+  // Обработчик кликов по локации для отображения её персонажей
+  const handleLocationClick = (location) => {
+    if (!charactersByLocation[location.id]) {
+      const ids = location.residents.map((url) => parseInt(url.split('/').pop()));
+      setIsLoadingByLocation({ ...isLoadingByLocation, [location.id]: true });
+      fetchCharacters(ids)
+        .then((data) => {
+          setCharactersByLocation({
+            ...charactersByLocation,
+            [location.id]: data,
+          });
+          setIsLoadingByLocation({ ...isLoadingByLocation, [location.id]: false });
+        })
+        .catch((err) => console.error(`Ошибка загрузки персонажей локации ${location.id}:`, err));
+    }
+  };
+
+  return (
+    <>
+      {/* Блок с эпизодами */}
+      <details open>
+        <summary>Список серий:</summary>
+        {episodes.length > 0 ? (
+          episodes.map((episode) => (
+            <div
+              key={episode.id}
+              className="episode"
+              onClick={() => handleEpisodeClick(episode)}
+            >
+              <h3>{`${episode.episode}: ${episode.name}`}</h3>
+              {isLoadingByEpisodes[episode.id] && <p>Загружаю персонажей...</p>}
+              {!isLoadingByEpisodes[episode.id] &&
+                charactersByEpisodes[episode.id] &&
+                charactersByEpisodes[episode.id].length > 0 && (
+                  <ul>
+                    {charactersByEpisodes[episode.id].map((char) => (
+                      <li
+                        key={`${episode.id}-${char.id}`}
+                        className={`character-card ${getStatusClass(char.status)}`}
+                      >
+                        <div className="character-image">
+                          <img src={char.image} alt={char.name} width="80px" height="auto"/>
+                        </div>
+                        <div className="character-info">
+                          <strong>{char.name}</strong><br/>
+                          Вид: {char.species}<br/>
+                          Пол: {char.gender}<br/>
+                          Статус: {char.status}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </div>
+          ))
+        ) : (
+          <p>Серии загружаются...</p>
+        )}
+      </details>
+
+      {/* Блок с локациями */}
+      <details open>
+        <summary>Список локаций:</summary>
+        {locations.length > 0 ? (
+          locations.map((loc) => (
+            <div
+              key={loc.id}
+              className="location"
+              onClick={() => handleLocationClick(loc)}
+            >
+              <h3>{loc.name}</h3>
+              {isLoadingByLocation[loc.id] && <p>Загружаю персонажей...</p>}
+              {!isLoadingByLocation[loc.id] &&
+                charactersByLocation[loc.id] &&
+                charactersByLocation[loc.id].length > 0 && (
+                  <ul>
+                    {charactersByLocation[loc.id].map((char) => (
+                      <li
+                        key={`${loc.id}-${char.id}`}
+                        className={`character-card ${getStatusClass(char.status)}`}
+                      >
+                        <div className="character-image">
+                          <img src={char.image} alt={char.name} width="80px" height="auto"/>
+                        </div>
+                        <div className="character-info">
+                          <strong>{char.name}</strong><br/>
+                          Вид: {char.species}<br/>
+                          Пол: {char.gender}<br/>
+                          Статус: {char.status}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </div>
+          ))
+        ) : (
+          <p>Локации загружаются...</p>
+        )}
+      </details>
+    </>
+  );
+};
